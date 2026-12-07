@@ -1,4 +1,4 @@
-# Bengaluru Air Forecast
+# aqi-nodi — tomorrow's air in Bengaluru
 
 **"nodi" is Kannada for "look / see".** This project answers one practical question: *should I plan outdoor field work tomorrow, or will the air be bad?*
 
