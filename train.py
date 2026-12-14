@@ -87,6 +87,11 @@ def main() -> None:
           f"({daily['date'].min()} to {daily['date'].max()})")
 
     df = build_features(daily)
+    if len(df) <= TEST_DAYS + 30:
+        raise SystemExit(
+            f"Not enough usable days ({len(df)}) for a {TEST_DAYS}-day "
+            "held-out test plus a meaningful training set. "
+            "Run fetch_data.py to refresh the data first.")
     features = ["lag_1", "lag_2", "lag_3", "lag_7",
                 "roll3_mean", "roll7_mean", "day_of_week", "month"]
     X, y = df[features], df["target"]
@@ -136,6 +141,10 @@ def main() -> None:
         print(f"  {name:<12} {imp:.3f}")
 
     # Save the trained model + a test-set plot for the README.
+    # model.joblib is an inspection artifact only (feature importances,
+    # quick what-if checks); predict_tomorrow.py deliberately retrains
+    # in-process on the freshest data instead of loading a stale binary,
+    # and the file is gitignored, never committed.
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     import joblib  # noqa: E402  (import here so the script still runs without it)
     joblib.dump(model, RESULTS_DIR / "model.joblib")

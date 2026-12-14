@@ -16,7 +16,9 @@ the last complete day of data", which is normally tomorrow.
 
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
@@ -50,6 +52,18 @@ def main() -> None:
     daily["date"] = pd.to_datetime(daily["date"])
     last_day = daily["date"].max()
     tomorrow = last_day + pd.Timedelta(days=1)
+
+    # Stale-data warning: if the newest complete day is not yesterday,
+    # say so loudly — the "tomorrow" below is only the day after the
+    # last observed day, which may already be in the past.
+    today_ist = pd.Timestamp(datetime.now(ZoneInfo("Asia/Kolkata")).date())
+    age_days = (today_ist - last_day).days
+    if age_days > 1:
+        print(f"\nWARNING: data is stale — last complete day is "
+              f"{last_day.date()} ({age_days} days ago). The forecast "
+              f"below is for {tomorrow.date()}, the day after the last "
+              "observed day, not necessarily tomorrow. Check the "
+              "Open-Meteo fetch above for errors.")
 
     # Step 2: build the feature row for tomorrow from the observed days.
     # Every value below is a real past day; only tomorrow itself is unknown.

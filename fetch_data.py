@@ -8,7 +8,9 @@ Output: data/bengaluru_pm25_hourly.csv (raw hourly values as returned)
 """
 
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import requests
@@ -20,7 +22,12 @@ API_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 LATITUDE = 12.97
 LONGITUDE = 77.59
 START_DATE = "2024-01-01"
-END_DATE = "2026-12-02"  # yesterday; the API serves data up to ~today
+# End at yesterday (Asia/Kolkata): the API serves data up to ~today,
+# and today is still a partial day. Computed at run time so the
+# forecast never freezes on an old hardcoded date.
+END_DATE = (datetime.now(ZoneInfo("Asia/Kolkata")).date()
+            - timedelta(days=1)).isoformat()
+MIN_HOURS_PER_DAY = 20  # days with fewer readings are partial, not full days
 
 
 def main() -> None:
@@ -54,6 +61,13 @@ def main() -> None:
         .rename(columns={"mean": "pm25_mean", "max": "pm25_max", "count": "hours"})
         .reset_index()
     )
+    # A day with only a few hourly readings is not a full day's air;
+    # training on it as one would teach the model a biased mean.
+    partial = int((daily["hours"] < MIN_HOURS_PER_DAY).sum())
+    daily = daily[daily["hours"] >= MIN_HOURS_PER_DAY].reset_index(drop=True)
+    if partial:
+        print(f"Dropped {partial} partial day(s) with < {MIN_HOURS_PER_DAY} hourly readings")
+
     daily_path = DATA_DIR / "bengaluru_pm25_daily.csv"
     daily.to_csv(daily_path, index=False)
 
